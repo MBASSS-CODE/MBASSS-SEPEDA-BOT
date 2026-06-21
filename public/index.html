@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SepedaBot — Asisten Pengetahuan Sepeda</title>
+    <meta name="description" content="Chatbot AI ahli sepeda. Tanya soal merek, tipe, sparepart, servis, dan rekomendasi sepeda.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef9ff',
+                            100: '#d9f1ff',
+                            200: '#bce8ff',
+                            300: '#8edaff',
+                            400: '#59c3ff',
+                            500: '#33a5ff',
+                            600: '#1b86f5',
+                            700: '#146ee1',
+                            800: '#1759b6',
+                            900: '#194c8f',
+                        },
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, sans-serif; }
+
+        /* Scrollbar */
+        #chat-area::-webkit-scrollbar { width: 6px; }
+        #chat-area::-webkit-scrollbar-track { background: transparent; }
+        #chat-area::-webkit-scrollbar-thumb { background: #64748b33; border-radius: 3px; }
+        #chat-area::-webkit-scrollbar-thumb:hover { background: #64748b66; }
+
+        /* Typing dots */
+        .typing-dot { animation: bounce 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Fade in */
+        .msg-enter {
+            animation: fadeSlideUp 0.3s ease-out;
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Markdown-ish styling inside bot messages */
+        .bot-msg ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+        .bot-msg ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+        .bot-msg li { margin-bottom: 0.25rem; }
+        .bot-msg p { margin-bottom: 0.5rem; }
+        .bot-msg p:last-child { margin-bottom: 0; }
+        .bot-msg strong { font-weight: 600; }
+        .bot-msg code {
+            background: rgba(0,0,0,0.1);
+            padding: 0.1em 0.35em;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .dark .bot-msg code {
+            background: rgba(255,255,255,0.1);
+        }
+        .bot-msg pre {
+            background: rgba(0,0,0,0.06);
+            padding: 0.75rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+        }
+        .dark .bot-msg pre {
+            background: rgba(255,255,255,0.06);
+        }
+        .bot-msg h1, .bot-msg h2, .bot-msg h3 {
+            font-weight: 700;
+            margin: 0.75rem 0 0.25rem;
+        }
+        .bot-msg h1 { font-size: 1.25rem; }
+        .bot-msg h2 { font-size: 1.1rem; }
+        .bot-msg h3 { font-size: 1rem; }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Bike icon -->
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                        <circle cx="5.5" cy="17.5" r="3.5"/>
+                        <circle cx="18.5" cy="17.5" r="3.5"/>
+                        <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1.5 6L14 17.5 9 8h5.5l2 4Zm-8 5.5L12 8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">SepedaBot</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Asisten AI Pengetahuan Sepeda</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Clear chat -->
+                <button id="btn-clear" title="Hapus riwayat" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/>
+                    </svg>
+                </button>
+                <!-- Theme toggle -->
+                <button id="btn-theme" title="Ganti tema" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400">
+                    <!-- Sun (shown in dark mode) -->
+                    <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/>
+                    </svg>
+                    <!-- Moon (shown in light mode) -->
+                    <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Chat Area -->
+    <main class="flex-1 overflow-hidden flex flex-col max-w-3xl w-full mx-auto">
+        <div id="chat-area" class="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+            <!-- Welcome message -->
+            <div class="msg-enter flex gap-3 items-start">
+                <div class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center mt-0.5">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <circle cx="5.5" cy="17.5" r="3.5"/>
+                        <circle cx="18.5" cy="17.5" r="3.5"/>
+                        <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1.5 6L14 17.5 9 8h5.5l2 4Zm-8 5.5L12 8"/>
+                    </svg>
+                </div>
+                <div class="bot-msg bg-white dark:bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-[85%] shadow-sm border border-slate-200/60 dark:border-slate-700/50 text-sm leading-relaxed">
+                    <p>Halo! 👋 Aku <strong>SepedaBot</strong>, asisten AI yang siap bantu kamu soal sepeda.</p>
+                    <p>Kamu bisa tanya apa aja, misalnya:</p>
+                    <ul>
+                        <li>Rekomendasi sepeda MTB budget 5 juta</li>
+                        <li>Cara setel derailleur belakang</li>
+                        <li>Perbedaan groupset Shimano Deore vs SLX</li>
+                        <li>Tips perawatan sepeda lipat</li>
+                    </ul>
+                    <p>Yuk, tanya apa aja seputar sepeda! 🚲</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="sticky bottom-0 bg-gradient-to-t from-slate-100 via-slate-100 to-transparent dark:from-slate-950 dark:via-slate-950 dark:to-transparent pt-4 pb-4 px-4">
+            <form id="chat-form" class="flex gap-2 items-end">
+                <div class="flex-1 relative">
+                    <textarea
+                        id="chat-input"
+                        rows="1"
+                        placeholder="Tanya soal sepeda..."
+                        class="w-full resize-none rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 pr-12 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 transition-all shadow-sm max-h-36"
+                    ></textarea>
+                </div>
+                <button
+                    id="btn-send"
+                    type="submit"
+                    class="shrink-0 w-11 h-11 rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-600/25 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"/>
+                    </svg>
+                </button>
+            </form>
+            <p class="text-center text-xs text-slate-400 dark:text-slate-600 mt-2">SepedaBot bisa salah. Verifikasi info penting secara mandiri.</p>
+        </div>
+    </main>
+
+    <script>
+        const chatArea = document.getElementById('chat-area');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const btnSend = document.getElementById('btn-send');
+        const btnTheme = document.getElementById('btn-theme');
+        const btnClear = document.getElementById('btn-clear');
+
+        // Session ID
+        const sessionId = crypto.randomUUID();
+
+        // Theme toggle
+        function getTheme() {
+            return localStorage.getItem('sepedabot-theme') || 'dark';
+        }
+        function applyTheme(theme) {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            localStorage.setItem('sepedabot-theme', theme);
+        }
+        applyTheme(getTheme());
+        btnTheme.addEventListener('click', () => {
+            applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+        });
+
+        // Auto-resize textarea
+        chatInput.addEventListener('input', () => {
+            chatInput.style.height = 'auto';
+            chatInput.style.height = Math.min(chatInput.scrollHeight, 144) + 'px';
+        });
+
+        // Send on Enter (Shift+Enter for newline)
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                chatForm.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        // Simple markdown → HTML
+        function renderMarkdown(text) {
+            let html = text
+                // Code blocks
+                .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+                // Inline code
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                // Bold
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                // Italic
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                // Headers
+                .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+                .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+                .replace(/^# (.+)$/gm, '<h1>$1</h1>');
+
+            // Process lists and paragraphs
+            const lines = html.split('\n');
+            let result = '';
+            let inUl = false;
+            let inOl = false;
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+
+                // Unordered list
+                if (/^[-*•] (.+)/.test(trimmed)) {
+                    if (!inUl) { result += '<ul>'; inUl = true; }
+                    result += `<li>${trimmed.replace(/^[-*•] /, '')}</li>`;
+                    continue;
+                } else if (inUl) {
+                    result += '</ul>';
+                    inUl = false;
+                }
+
+                // Ordered list
+                if (/^\d+\. (.+)/.test(trimmed)) {
+                    if (!inOl) { result += '<ol>'; inOl = true; }
+                    result += `<li>${trimmed.replace(/^\d+\. /, '')}</li>`;
+                    continue;
+                } else if (inOl) {
+                    result += '</ol>';
+                    inOl = false;
+                }
+
+                // Skip empty lines inside pre blocks
+                if (trimmed === '') {
+                    result += ' ';
+                    continue;
+                }
+
+                // Headers already handled, skip wrapping
+                if (/^<h[123]>/.test(trimmed)) {
+                    result += trimmed;
+                    continue;
+                }
+
+                // Pre blocks
+                if (trimmed.startsWith('<pre>') || trimmed.startsWith('</pre>')) {
+                    result += trimmed;
+                    continue;
+                }
+
+                result += `<p>${trimmed}</p>`;
+            }
+
+            if (inUl) result += '</ul>';
+            if (inOl) result += '</ol>';
+
+            return result;
+        }
+
+        // Create message bubble
+        function addMessage(content, isUser) {
+            const wrapper = document.createElement('div');
+            wrapper.className = `msg-enter flex gap-3 items-start ${isUser ? 'flex-row-reverse' : ''}`;
+
+            if (isUser) {
+                wrapper.innerHTML = `
+                    <div class="shrink-0 w-8 h-8 rounded-lg bg-slate-600 dark:bg-slate-600 flex items-center justify-center mt-0.5">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"/>
+                        </svg>
+                    </div>
+                    <div class="bg-brand-600 text-white rounded-2xl rounded-tr-md px-4 py-3 max-w-[85%] shadow-sm text-sm leading-relaxed">
+                        ${content.replace(/\n/g, '<br>')}
+                    </div>
+                `;
+            } else {
+                wrapper.innerHTML = `
+                    <div class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center mt-0.5">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <circle cx="5.5" cy="17.5" r="3.5"/>
+                            <circle cx="18.5" cy="17.5" r="3.5"/>
+                            <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1.5 6L14 17.5 9 8h5.5l2 4Zm-8 5.5L12 8"/>
+                        </svg>
+                    </div>
+                    <div class="bot-msg bg-white dark:bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-[85%] shadow-sm border border-slate-200/60 dark:border-slate-700/50 text-sm leading-relaxed">
+                        ${renderMarkdown(content)}
+                    </div>
+                `;
+            }
+
+            chatArea.appendChild(wrapper);
+            chatArea.scrollTop = chatArea.scrollHeight;
+            return wrapper;
+        }
+
+        // Typing indicator
+        function showTyping() {
+            const wrapper = document.createElement('div');
+            wrapper.id = 'typing-indicator';
+            wrapper.className = 'msg-enter flex gap-3 items-start';
+            wrapper.innerHTML = `
+                <div class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center mt-0.5">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <circle cx="5.5" cy="17.5" r="3.5"/>
+                        <circle cx="18.5" cy="17.5" r="3.5"/>
+                        <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1.5 6L14 17.5 9 8h5.5l2 4Zm-8 5.5L12 8"/>
+                    </svg>
+                </div>
+                <div class="bg-white dark:bg-slate-800/80 rounded-2xl rounded-tl-md px-5 py-4 shadow-sm border border-slate-200/60 dark:border-slate-700/50 flex gap-1.5 items-center">
+                    <div class="typing-dot w-2 h-2 rounded-full bg-brand-500"></div>
+                    <div class="typing-dot w-2 h-2 rounded-full bg-brand-500"></div>
+                    <div class="typing-dot w-2 h-2 rounded-full bg-brand-500"></div>
+                </div>
+            `;
+            chatArea.appendChild(wrapper);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function hideTyping() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        // Handle submit
+        let isLoading = false;
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = chatInput.value.trim();
+            if (!message || isLoading) return;
+
+            isLoading = true;
+            btnSend.disabled = true;
+            chatInput.value = '';
+            chatInput.style.height = 'auto';
+
+            addMessage(message, true);
+            showTyping();
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, sessionId }),
+                });
+
+                hideTyping();
+
+                if (!res.ok) throw new Error('Request failed');
+
+                const data = await res.json();
+                addMessage(data.response, false);
+            } catch (err) {
+                hideTyping();
+                addMessage('Maaf, terjadi kesalahan. Coba lagi nanti ya. 🔧', false);
+            } finally {
+                isLoading = false;
+                btnSend.disabled = false;
+                chatInput.focus();
+            }
+        });
+
+        // Clear chat
+        btnClear.addEventListener('click', async () => {
+            if (!confirm('Hapus semua riwayat chat?')) return;
+
+            await fetch('/api/clear', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId }),
+            });
+
+            // Keep only welcome message
+            chatArea.innerHTML = '';
+            const welcome = document.createElement('div');
+            welcome.className = 'msg-enter flex gap-3 items-start';
+            welcome.innerHTML = `
+                <div class="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center mt-0.5">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <circle cx="5.5" cy="17.5" r="3.5"/>
+                        <circle cx="18.5" cy="17.5" r="3.5"/>
+                        <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1.5 6L14 17.5 9 8h5.5l2 4Zm-8 5.5L12 8"/>
+                    </svg>
+                </div>
+                <div class="bot-msg bg-white dark:bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-[85%] shadow-sm border border-slate-200/60 dark:border-slate-700/50 text-sm leading-relaxed">
+                    <p>Chat dibersihkan! Tanya lagi kapan aja ya 🚲</p>
+                </div>
+            `;
+            chatArea.appendChild(welcome);
+        });
+
+        // Focus input on load
+        chatInput.focus();
+    </script>
+</body>
+</html>
